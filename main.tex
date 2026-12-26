@@ -1,0 +1,562 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{graphicx,amsmath,booktabs,url}\setlength{\textfloatsep}{6pt}\setlength{\floatsep}{6pt}\setlength{\intextsep}{6pt}
+
+\begin{document}
+
+\title{Probabilistic SAR Flood Dynamics Mapping and the Limits of Orbit and Hydrologic State Conditioning: A Cedar River Basin Study}
+
+\author{Mirza Md Tasnim Mukarram\thanks{IIHR Hydroscience and Engineering and Civil and Environmental Engineering, University of Iowa, Iowa City, IA, USA. Coauthors and funding to be confirmed by the corresponding author.}}
+
+\maketitle
+
+\begin{abstract}
+
+Sentinel-1 synthetic aperture radar can map floods through cloud, but binary maps omit probability, transferability, snow contamination, and prevalence error. This study evaluates probabilistic flood dynamics mapping in the Cedar River Basin for September 2016, September 2018, and March 2019. Co-polarized and cross-polarized backscatter were normalized by stable permanent-water median and median absolute deviation. Logistic regression was benchmarked against fixed, reference-threshold, and robust thresholds under point-disjoint leave-one-event-out and leave-one-orbit-out validation. Hydrologic main effects and discharge interactions were also tested. The dual-polarization model performed best in event transfer, with area under the receiver operating characteristic curve of 0.9284, Brier score of 0.0764, and F1 score of 0.8690. Orbit, season, and land-cover conditioning did not improve held-out event performance. Hydrologic main effects collapsed calibration, whereas discharge interaction was promising but exploratory. September 2016 median apparent duration was 12 days, September 2018 mixed two flood waves, and March 2019 duration was a snow artefact. Raw raster probability at 0.5 overpredicted flood area severely, reaching 804.39, 213.04, and 1,143.04 square kilometres. Probability at or above 0.7 with pre-event darkening, slope screening, permanent-water exclusion, and cleaning produced headline extents of 63.73, 11.55, and 31.89 square kilometres, with intersection over union of 30.6, 30.9, and 34.4 percent. Detected flood was mainly rural and crop dominated, building exposure was a lower bound, and absolute depth was not defensible. Operational products should therefore release probability, uncertainty, coverage, anomaly-gated extent, and method range together.
+
+\end{abstract}
+
+\begin{IEEEkeywords}Sentinel-1, flood mapping, probability calibration, hydrologic state, Cedar River Basin\end{IEEEkeywords}
+
+\section{Introduction}
+
+Flood extent is one of the most consequential observations in hydrology because it converts a discharge hydrograph into a spatial record of where water actually went, which land and assets were exposed, and how long inundation persisted. Optical sensors provide intuitive flood maps when skies are clear, but the cloudy conditions that accompany many floods limit their operational value. Synthetic aperture radar (SAR) is therefore central to flood mapping because it observes through cloud and at night, and because open water commonly appears dark through specular reflection away from the sensor. Sentinel-1 made this capability routine at basin scale through frequent repeat coverage, dual polarization, and free data access. The scientific problem has consequently shifted from whether SAR can detect water to how reliably, transferably, and honestly a SAR observation can be converted into flood extent, probability, duration, and exposure. [1,2,3,4]
+
+Thresholding remains the dominant operational approach. Fixed backscatter thresholds are simple and fast, but they ignore scene calibration, orbit geometry, season, land cover, and antecedent wetness. Adaptive methods improve on fixed rules by estimating a threshold from each scene or from a reference water distribution. Otsu thresholding separates dark and bright modes in a histogram. The reference threshold method (RTM) of Ahmed et al. [5] estimates a dynamic threshold from permanent-water backscatter and subtracts monthly permanent water to isolate flood water in northeastern Bangladesh. Multi-sensor and global products such as the Global Flood Monitoring system and related Sentinel-1 services extend threshold logic to large domains. These methods have demonstrated that scene-adaptive thresholding can be accurate, but a binary map alone does not state how uncertain a pixel is, whether the same rule transfers to a new event or orbit, or how apparent duration should be interpreted when snow, wet soil, crops, and wetlands also darken SAR backscatter. [6,7,8,9,10,11,12,13,14,15]
+
+The Cedar River Basin in Iowa and Minnesota is a demanding test case for these questions. It is a large agricultural basin where flooding is shaped by snowmelt, intense rainfall, tile drainage, row-crop phenology, wetlands, and river regulation and levees in urban reaches. Three recent events provide contrasting conditions: the September 2016 flood, the multi-peak September 2018 flood, and the March 2019 snowmelt flood. The basin also has an existing Sentinel-1 flood inventory of 10,541 points, with 3,127 flood and 7,414 non-flood points, derived from observed flood masks rather than modelled inundation labels. That inventory makes it possible to ask a stricter question than whether a map looks plausible. We ask whether reference-normalized VV and VH backscatter can produce a calibrated flood probability that transfers across events and orbits, whether orbit, season, land-cover, and hydrologic-state conditioning improve that transfer, and what happens when a point-trained probability model is applied to every basin pixel. [16,17,18,19,20,21]
+
+This distinction between point performance and raster performance is essential. A labelled sample can contain a much higher flood prevalence than the basin. In the present labelled data, about 37 percent of valid rows are positive, whereas detected flood occupies well below 1 percent of the basin in each event. A probability threshold that performs well on labelled points can therefore generate a very large false-positive area when applied to millions of basin pixels, especially where dark wetlands, wet soil, harvested fields, and seasonal water are underrepresented among negative samples. Operational flood mapping must confront this prevalence shift directly. It must also separate permanent water from new flood water, account for slope and speckle, and state where coverage is incomplete. [22,23,24,25,26,27]
+
+Hydrologic state adds a second transfer problem. Discharge, stage, precipitation, soil moisture, snow depth, and temperature should, in principle, condition the interpretation of SAR backscatter. A dark pixel during a major discharge peak is more likely to be flood water than the same dark pixel during low flow, whereas a dark pixel under wet snow may not be open water at all. However, hydrologic variables measured at basin scale are nearly constant within an acquisition. With only three events, a model can learn event identity rather than a general physical relationship. Leave-one-event-out validation then becomes an extrapolation test. A conditioning method that improves random-split accuracy but collapses on a held-out event is not operationally useful. The present study therefore treats negative conditioning results as scientific findings, not as inconvenient exceptions. [28,29,30,31,32,33,34,35]
+
+The objectives are fourfold. First, we characterize VV and VH reference distributions for permanent water, observed flood, flood-prone land in baseline conditions, and dry upland across relative orbits 63, 92, and 165 and across seasons. Second, we build reference-normalized probabilistic models and benchmark them against fixed, RTM, and robust thresholds under leave-one-event-out and leave-one-orbit-out validation. Third, we test hydrologic-state conditioning and temporal dynamics, including onset, peak, recession, and apparent duration, with explicit treatment of snow and multi-peak artefacts. Fourth, we apply the selected model to basin rasters, diagnose raster-transfer failure, derive an anomaly-gated binary extent, and estimate relative depth class and building, road, crop, population, and facility exposure with uncertainty ranges. [36,37,38,39,40]
+
+The contribution is not a claim that conditioning always improves SAR flood mapping. The evidence shows a more useful result. Reference-normalized VV plus VH is the most reliable probability model for event transfer. Orbit, season, and land-cover interactions do not improve held-out event performance in this three-event sample. Hydrologic main effects collapse calibration, while a discharge interaction is promising but exploratory. At raster scale, raw probability at a 0.5 threshold overpredicts flood area by more than an order of magnitude, whereas a probability threshold combined with pre-event darkening, slope screening, permanent-water exclusion, and spatial cleaning produces extents closer to the existing masks. Exposure in the detected extent is mainly rural and crop dominated, and building exposure is a lower bound because urban SAR detection is suppressed by double bounce and levees. These findings define both a practical mapping rule and the limits that must accompany it. [41,42,43]
+
+
+The literature contains three broad families of SAR flood mapping. The first family uses fixed or scene-adaptive thresholds on VV backscatter. Its strength is transparency. A user can inspect the threshold, reproduce the mask, and explain why a pixel was classified as water. Its weakness is that one threshold must absorb sensor geometry, wind roughening, vegetation structure, soil moisture, crop stage, snow state, and speckle. The second family uses change detection against a dry or pre-event reference. Change logic is attractive because permanent dark surfaces can be separated from new darkening, but it depends on reference date selection and can fail when the reference already contains flood water, snow, harvest change, or soil-moisture change. The third family uses statistical or machine-learning classifiers with multiple polarizations and ancillary variables. These models can represent nonlinear boundaries and produce probability, but they can also learn sampling design rather than flood physics. The present study sits across all three families. It benchmarks thresholds, uses reference normalization and pre-event darkening, and tests whether probabilistic conditioning transfers. [44,45,46,47,48,49,50,51,52,53]
+
+Calibration is as important as discrimination. A model can rank flood points above non-flood points while assigning probabilities that are too high for basin application. Receiver operating characteristic area under the curve measures ranking, precision-recall area measures ranking under class imbalance, Brier score measures probability error, and expected calibration error summarizes reliability. F1 depends on threshold and prevalence. For flood mapping, these metrics answer different operational questions. Ranking supports prioritization. Calibration supports probability-weighted exposure. Threshold performance supports binary extent. Raster area and intersection over union test whether point performance survives prevalence shift. A complete evaluation therefore needs all five views. [54,55,56,57,58,59,60]
+
+The Cedar Basin also illustrates why land cover cannot be treated as a static nuisance variable. Row crops change from bare soil to closed canopy to senescence and harvest within one flood season. Flooded crops can darken or brighten depending on water depth, stem structure, and double-bounce geometry. Wetlands can be dark without riverine flooding. Urban areas can brighten during flooding because water surfaces and building walls form corner reflectors. Snow and frozen soil create another seasonal state. Land-cover conditioning may help in a large multi-event sample, but in a three-event sample it can memorize which land-cover classes happened to flood in the training events. The validation design must therefore hold out whole events and whole orbits, not random pixels. [61,62,63]
+
+A further issue is temporal compositing. Flood mapping often combines acquisitions from different orbits and dates to obtain full basin coverage. Compositing improves coverage but mixes flood stages. A pixel observed before peak and a neighbouring pixel observed after peak do not represent the same hydrologic instant. The present composites retain source orbit and prioritize acquisitions closest to the window centre, but they remain window composites rather than instantaneous snapshots. Duration and recession products are especially sensitive to this mixing. For that reason, point temporal dynamics, raster peak extent, and sample-point apparent duration are reported as related but distinct products. They should not be merged into a single claim of exact inundation history. [64,65,66]
+
+The choice of logistic regression also deserves justification. Gradient boosting or neural networks might improve point ranking by learning nonlinear interactions, but with three events they would be harder to calibrate and easier to overfit. The scientific question is not whether a flexible classifier can separate sampled flood and non-flood points. The question is whether probability transfers to a new event, a new orbit, and the full raster. A transparent model makes failure modes visible. Coefficients show the direction of VV and VH effects, bootstrap resampling shows fit uncertainty, and ablation shows whether conditioning helps or harms. If future work adds many events, nonlinear models should be compared under the same event-held-out and raster-area gates. [67,68]
+
+Exposure estimation has a similar scale problem. A flood pixel that contains a road segment, crop field, or building centroid is not equivalent to a flooded asset. Roads can be elevated, buildings can have raised floors, and crops can tolerate short inundation at some growth stages. Conversely, a building outside the detected pixel can be affected by access loss, basement flooding, or local drainage failure. Exposure is therefore a screening product. It identifies where detected water intersects assets and where field verification or hydraulic modelling should be prioritized. It does not estimate damage, casualties, crop loss, or road closure without additional depth, duration, vulnerability, and network information. [69,70,71,72,73,74]
+
+Related-manuscript transparency is also necessary. The Cedar Basin has a separate precipitation-product susceptibility study that asks how rainfall product choice changes susceptibility maps and exposure priorities. The present study asks a different question: how observed floods evolve through time and how accurately SAR can map probability, duration, and exposure for specific events. Susceptibility is a relative spatial score, whereas flood probability here is an event-conditioned observation model. Numbers, figures, and claims from the susceptibility study are not reused as evidence for SAR dynamics. Keeping the two questions separate prevents a common interpretation error in which a susceptibility map is read as observed inundation or an observed flood map is read as long-term risk.
+
+The distinction between detection and prediction should remain clear. This study detects and characterizes observed flood water in Sentinel-1 acquisitions. It does not forecast future inundation, estimate return-period risk, or replace hydraulic modelling. Hydrologic variables are used to condition interpretation of an observation, not to simulate flow. Exposure is intersection with detected water, not predicted loss. This boundary is important for operational communication because a detected extent can be wrong through omission, commission, coverage gaps, and timing, while a forecast can also be wrong through rainfall, runoff, and hydraulic uncertainty. The quality gates reported here address detection uncertainty only.
+
+\section{Data and Methods}
+
+\subsection{A. Study Area and Flood Events}
+
+The Cedar River Basin covers about 20,267 square kilometres across Iowa and Minnesota and contains six eight-digit hydrologic units: Upper Cedar, Shell Rock, Winnebago, West Fork Cedar, Middle Cedar, and Lower Cedar. The basin is predominantly agricultural, with extensive corn and soybean production, wetlands and lakes in the north, and urban centres including Waterloo, Cedar Falls, Cedar Rapids, Mason City, and Austin. Fig. 1 shows the basin, hydrologic units, selected cities, and the three existing Sentinel-1 flood extents used as the starting inventory. The September 2016 event reached a Cedar Rapids discharge of 80,700 cubic feet per second on 27 September 2016, with maximum stage of 21.97 feet. The September 2018 event reached 60,100 cubic feet per second on 26 September 2018, with stage of 17.94 feet, after an earlier discharge peak. The March 2019 snowmelt event reached 60,800 cubic feet per second on 19 March 2019, with stage of 18.32 feet. Full-grid existing flood-mask areas are 40.48, 13.85, and 15.67 square kilometres for the three events on the 40 metre working grid. For March 2019, only 14.63 square kilometres lie inside the valid basin covered by the peak raster composite, so 14.63 square kilometres is the covered-area value used in Table I and in all map comparisons. [75,76,77,78]
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig01_study_area_events_600dpi.png}
+
+\caption{Study area and events. (a) Cedar River Basin, six HUC8 units and selected cities. (b) Existing detected flood extents. (c) Covered-area existing mask and headline binary area with valid basin coverage; the March 2019 full-grid existing mask is 15.67 square kilometres, of which 14.63 square kilometres are covered.}
+
+\end{figure*}
+
+The existing inventory contains 10,541 points. Flood points number 2,379 in September 2016, 429 in September 2018, and 1,060 in March 2019, with overlaps across events. Existing masks were generated with VV below minus 15 decibels during flood, baseline VV at or above minus 15 decibels, darkening of at least 2 decibels, invalid VV at or below minus 25 decibels, a three-by-three majority filter, and removal of connected components smaller than five pixels. Sentinel-1 radiometric terrain corrected data have native spacing of about 10 metres and were resampled to a 40 metre working grid. The 40 metre grid is an analysis choice, not a native 40 metre product. Iowa Department of Natural Resources modelled flood maps were never a label source or predictor for the inventory. However, the 100-year zone was used once during inventory generation to screen receding-stage passes, and one 24 March 2019 pass was excluded by that screen. Agreement with Department of Natural Resources 100-year and 500-year extents is therefore supportive validation, not fully independent validation. No Department of Natural Resources layer was used as a label, predictor, or screening layer in the new acquisitions, models, or raster mapping reported here.
+
+\subsection{B. Sentinel-1 Reference Samples}
+
+Sentinel-1 radiometric terrain corrected VV and VH data were obtained from Microsoft Planetary Computer for ascending relative orbits 63, 92, and 165. Thirty acquisitions were sampled for reference analysis: nine flood acquisitions, nine matched baseline acquisitions, and twelve seasonal reference acquisitions from March, June, September, and December 2017. A total of 4,864 sample points were used, comprising 1,879 flood inventory points, 1,485 non-flood inventory points, and 1,500 stable permanent-water points. Stable permanent water was defined from pixels classified as permanent water in both September 2016 and September 2018 masks, giving 54,569 pixels or 87.31 square kilometres. Dry upland points were non-flood inventory points more than 500 metres from a river, with height above nearest drainage above 5 metres or slope above 2 degrees, excluding wetland and open water. The resulting point-acquisition table contains 145,920 rows, with 57,869 valid VV and 57,870 valid VH values. Missing values occur outside acquisition footprints. [79,80,81,82]
+
+Orbit coverage is not uniform. Orbit 63 mainly covers the western basin, orbit 92 the eastern basin, and orbit 165 the central basin and, for some acquisitions, most of the sample. Some flood passes are receding-stage acquisitions because the peak-date slice only clips the basin, including 5 October 2016 for orbit 63, 2 October 2018 for orbit 92, and 24 March 2019 for orbit 63. Acquisition dates are retained in the catalogue so that peak, recession, and seasonal interpretations remain explicit. Planetary Computer metadata do not provide incidence angle for these items. Incidence angle was therefore left missing and was not invented. Orbit conditioning in this study means relative-orbit conditioning; incidence-conditioned claims require annotation metadata and remain future work.
+
+Fig. 2 summarizes the workflow. The method proceeds from reference sampling to scene normalization, probabilistic modelling, hydrologic and temporal tests, raster inference, anomaly gating, and exposure estimation. Fig. 3 shows the reference-distribution concept. Permanent water provides a scene-specific dark reference, observed flood is close to but not identical with permanent water, and dry upland is much brighter. The separation is strong but overlapping, which motivates probability rather than a single universal threshold.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig02_methodology_workflow_600dpi.png}
+
+\caption{Methodology workflow from Sentinel-1 reference normalization to probability, anomaly-gated extent, temporal dynamics, relative depth class and exposure. Incidence angle metadata are unavailable and are not invented.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig03_reference_distributions_thresholds_600dpi.png}
+
+\caption{Reference distributions and adaptive thresholds. Permanent water, observed flood, flood-prone baseline locations and dry upland differ in VV, VH and VV minus VH. Seasonal permanent-water medians vary by orbit.}
+
+\end{figure*}
+
+For each event-orbit group, VV and VH were converted to robust reference-normalized scores using stable permanent-water median and median absolute deviation. The normalization for polarization p is defined in (1), where x is observed backscatter in decibels, m is the permanent-water median, and s is the median absolute deviation scaled to a normal-consistent sigma. Negative scores indicate backscatter darker than the permanent-water median, while scores near zero indicate water-like darkness. Permanent water is used only for scene calibration and is never treated as a flood label.
+
+\begin{equation}z_p=(x_p-m_p)/s_p,\quad s_p=1.4826\,\mathrm{MAD}_p\end{equation}
+
+The RTM benchmark follows the dynamic-threshold logic of Ahmed et al. [5]. A pixel is classified as water when VV lies within the permanent-water median plus or minus 1.5 standard deviations, and flood is surface water outside permanent water. Because very dark flood pixels can fall below the lower bound, we also evaluated the RTM upper-bound form. Robust thresholds used permanent-water median plus a multiple of median-absolute-deviation sigma for VV alone and for VV plus VH. The fixed benchmark used VV below minus 15 decibels. Threshold performance at sample points is reported as a diagnostic and is not interpreted as basin-area accuracy.
+
+\subsection{C. Probabilistic Model and Validation Design}
+
+The probabilistic model is regularized logistic regression on reference-normalized VV and VH. Logistic regression was selected because the sample contains only three events, because calibrated probability and interpretable coefficients are more important than marginal nonlinear flexibility, and because bootstrap uncertainty can be estimated transparently. The probability model is defined in (2), where the linear predictor contains an intercept and coefficients for normalized VV and VH in the base model. Extended variants add orbit, season, land-cover, hydrologic main effects, or interactions between SAR scores and log discharge.
+
+\begin{equation}\Pr(y=1\mid z)=\left[1+\exp\left(-(\beta_0+\beta_{VV}z_{VV}+\beta_{VH}z_{VH}+\cdots)\right)\right]^{-1}\end{equation}
+
+Valid labelled rows with VV and VH number 8,247, including 3,087 positives and 5,160 negatives. Validation used leave-one-event-out and leave-one-orbit-out designs, each repeated over two deterministic point partitions. Within every repeat, training and test point identifiers are disjoint, so repeated acquisitions of the same point cannot leak across training and test sets. This design is stricter than random row splitting. Metrics include receiver operating characteristic area under the curve, precision-recall area under the curve, Brier score, log loss, expected calibration error, precision, recall, and F1 score. The Brier score and calibration error are defined in (3) and (4), where p is predicted probability, y is the binary label, and calibration bins compare mean predicted probability with observed frequency. [83,84,85]
+
+\begin{equation}\mathrm{Brier}=\frac{1}{N}\sum_i (p_i-y_i)^2\end{equation}
+
+\begin{equation}\mathrm{ECE}=\sum_b \frac{n_b}{N}\left|\bar{p}_b-\bar{y}_b\right|\end{equation}
+
+Model uncertainty was estimated by cluster bootstrap, resampling training point identifiers with replacement through sample weights. The full point model used 60 bootstrap fits, and raster uncertainty used 40 bootstrap fits. The bootstrap standard deviation is reported as model uncertainty. It does not include label error, orbit coverage error, snow-state error, or exposure-data error, so total uncertainty is larger. [86]
+
+Ablations compare VV only, VH only, VV plus VH, full orbit-season-land-cover conditioning, hydrologic main effects, and discharge interactions. Season is represented by a March indicator because only September and March flood seasons are observed. When March 2019 is held out, the season effect is unidentifiable from September training events and remains at the prior. This is a structural limitation of a three-event design and is one reason conditioning can fail to transfer.
+
+\subsection{D. Hydrologic State and Temporal Dynamics}
+
+Hydrologic data were assembled from observed and reanalysis sources, with source type retained in interpretation. United States Geological Survey daily discharge and gage height were obtained for Cedar River at Waterloo, station 05464000, and Cedar River at Cedar Rapids, station 05464500. Iowa Environmental Mesonet ASOS daily precipitation and temperature were obtained for Cedar Rapids and Waterloo and converted to millimetres and degrees Celsius. ERA5 reanalysis through Open-Meteo provided soil moisture in the upper 0 to 7 centimetres, snow depth, and snowfall at the Cedar Rapids grid cell. ERA5 variables are reanalysis, not direct observations. The daily hydro table contains 350 rows across the three event windows, with no gaps in discharge, stage, precipitation, temperature, soil moisture, or snow depth. Fig. 4 shows peak-aligned discharge and the contrasting event shapes.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig04_hydro_time_series_600dpi.png}
+
+\caption{Hydrologic state, SAR wet fraction and apparent duration. Peak-aligned discharge, precipitation and flood-point wet fraction show clean, multi-peak and snow-confounded event behaviour.}
+
+\end{figure*}
+
+Hydrologic features are antecedent only. An acquisition on date d uses daily values ending on d minus 1, preventing same-day and future information from entering the model. Features include log discharge at both gauges, Cedar Rapids stage, three-day log-discharge rise, seven-day and thirty-day precipitation, ERA5 soil moisture, ERA5 snow depth, ERA5 fourteen-day snowfall, and seven-day mean temperature. The discharge interaction variant multiplies normalized VV and VH by log discharge and excludes hydrologic main effects. It was defined after the main-effect failure was observed and is therefore exploratory.
+
+Temporal Sentinel-1 sampling used all covering passes in defined windows for September 2016, September 2018, and March 2019. Fifty-nine acquisition groups were catalogued, with 286,976 point-acquisition rows. Forty-one acquisitions had at least 50 valid permanent-water points and were usable for reference-normalized dynamics. Edge slices with little basin coverage were retained in the catalogue but excluded from dynamics. For each flood point, onset is the first date with probability at or above 0.5, peak is the maximum-probability date, recession is the first date after peak with probability below 0.5, and apparent duration is recession minus onset, as summarized in (5). These quantities are interval-censored by revisit timing and orbit coverage.
+
+\begin{equation}\mathrm{Duration}=t_{\mathrm{recession}}-t_{\mathrm{onset}},\quad t_{\mathrm{onset}}=\min\{t:p_t\ge 0.5\}\end{equation}
+
+\subsection{E. Raster Inference and Anomaly-Gated Extent}
+
+Peak, pre-event, and recession VV/VH composites were built on the common 40 metre grid for each event from ascending orbits 63, 92, and 165. Per-pixel source orbit was retained, and mosaicking prioritized the acquisition closest to each window centre date. Slope was derived from Copernicus GLO-30 and reprojected to the working grid. Raster probability was generated with the reference-normalized VV plus VH model because it had the best event-transfer performance. Per-orbit permanent-water normalization used Step 03 scene statistics for peak acquisitions. Pre-event and recession windows reused event-orbit statistics, so seasonal reference shift is not fully modelled. [87,88,89,90]
+
+Raw probability was first thresholded at 0.5. That diagnostic failed at basin scale, as reported in the results. The headline binary extent therefore uses one rule for all events, defined in (6): probability at or above 0.7, VV darkening of at most minus 2 decibels relative to the pre-event composite, slope at or below 5 degrees, stable permanent water excluded, three-by-three majority of at least five of nine pixels, and connected components of at least five pixels. The darkening gate requires change from the pre-event state and also acts as a March snow and wet-soil gate. Out-of-fold point precision, recall, and F1 at probability 0.7 are 0.962, 0.789, and 0.867.
+
+\begin{equation}\mathrm{Flood}=\mathbf{1}\left[p\ge0.7,\ \Delta VV\le-2\ \mathrm{dB},\ \mathrm{slope}\le5^\circ,\ \mathrm{not\ permanent\ water}\right]\end{equation}
+
+Map areas are reported for the valid covered basin. September 2016 valid basin area is 20,265.2 square kilometres. September 2018 valid area is 16,682.3 square kilometres, or 82.32 percent coverage. March 2019 valid area is 14,706.9 square kilometres, or 72.57 percent coverage. September 2018 and March 2019 extents are therefore covered-area extents, not full-basin extents. Intersection over union against the existing mask is defined in (7).
+
+\begin{equation}\mathrm{IoU}=\frac{|A\cap B|}{|A\cup B|}\end{equation}
+
+\subsection{F. Relative Depth Class and Exposure}
+
+Absolute flood depth in metres is not defensible from the available data. Copernicus GLO-30 is a digital surface model rather than bare earth, height above nearest drainage is 30 metre data, no gauge datum, rating curve, levee, or hydraulic model is available, and peak composites mix orbit dates. The headline depth product is therefore relative height-above-nearest-drainage class inside detected flood. An exploratory proxy in metres, defined in (8) as the event flood height-above-nearest-drainage ninetieth percentile minus pixel height above nearest drainage, clipped between 0 and 5 metres, is retained only as a labelled proxy and is never interpreted as hydraulic depth. [91,92,93,94,95,96]
+
+\begin{equation}\mathrm{Proxy\ depth}=\mathrm{clip}\left(q_{90}(\mathrm{HAND}_{\mathrm{flood}})-\mathrm{HAND}_{\mathrm{pixel}},0,5\right)\end{equation}
+
+Exposure was estimated by intersecting detected flood pixels with Overture buildings, United States Army Corps of Engineers National Structure Inventory structures, exposed value and population, Overture road length, Census 2020 block population at internal points, United States Geological Survey critical facilities, and National Land Cover Database 2016 crop and pasture classes. All 167 cities and the outside-city remainder were retained. Exposed value is the value of structures in detected flood pixels. It is not damage, expected annual loss, or a depth-damage estimate. Building exposure is a lower bound because urban double bounce, building orientation, and levees suppress SAR flood detection in built-up areas.
+
+
+\#\# G. Reproducibility and Quality Gates
+
+Each analysis step is organized with input data, code, figures, tables, and a README. Validation notebooks contain calculation and rendering code rather than display-only images. Step 01 audits masks and inventory. Step 02 samples reference distributions. Step 03 fits probabilistic models. Step 04 adds hydrologic state and temporal dynamics. Step 05 builds raster composites, probability maps, uncertainty maps, and anomaly-gated extents. Step 06 estimates relative depth class and exposure. Step 07 assembles manuscript figures, tables, and text. This structure allows a reviewer to trace every headline number to a table and every figure to code and stored inputs.
+
+Three quality gates were applied before claims were accepted. The first gate is transfer validation: a model must perform under leave-one-event-out or leave-one-orbit-out evaluation, not only under random splitting. The second gate is raster plausibility: mapped area, coverage, and intersection over union must be compared with existing masks and method alternatives. The third gate is physical interpretability: snow, multi-peak discharge, crop darkening, urban double bounce, and depth-proxy limits must be stated where they affect interpretation. The raw probability map failed the second gate and was retained as a diagnostic rather than promoted to headline extent. Hydrologic main effects failed the first gate. March duration failed the third gate. These failures are reported because they determine what the method can and cannot claim.
+
+Uncertainty is reported in layers. Bootstrap standard deviation describes model-fit uncertainty at points and pixels. Method range describes threshold and model-choice sensitivity. Coverage describes where no valid observation exists. Exposure ranges describe threshold and method sensitivity in asset counts. These layers should not be collapsed into one interval because they have different causes and different remedies. More training points reduce bootstrap variance. Better negative sampling reduces prevalence-shift bias. More orbits or acquisitions reduce coverage gaps. Hydraulic modelling and field depth observations are required for absolute depth. The manuscript therefore avoids a single total-uncertainty number that would imply more knowledge than the data support.
+
+\subsection{H. Benchmark Definitions}
+
+Benchmarks were defined before raster comparison so that method sensitivity could be interpreted consistently. Fixed threshold uses VV below minus 15 decibels. RTM range uses the permanent-water median plus or minus 1.5 standard deviations, approximated in raster application by median-absolute-deviation sigma from scene statistics. Robust VV and robust VV plus VH use permanent-water reference statistics with a robust sigma multiplier. Headline probabilistic extent uses probability, darkening, slope, permanent-water, majority, and component rules. Existing mask is the Step 01 inventory mask. These benchmarks differ in polarization, reference use, change logic, and cleaning. Their area spread is therefore a method-uncertainty diagnostic, not a ranking of truth.
+
+Point benchmarks and raster benchmarks answer different questions. At labelled points, robust thresholds achieve F1 close to the probabilistic model. At raster scale, robust VV plus VH maps a much larger September 2016 area than the headline probabilistic extent. This divergence is expected because labelled points are not a random sample of basin pixels. Flood points are concentrated where flooding was observed, non-flood points are selected under inventory rules, and vast areas of dark or seasonally changing land are weakly represented. Raster evaluation must therefore include area, coverage, spatial pattern, and intersection over union in addition to point F1.
+
+Quality control included range checks for backscatter, probability, slope, height above nearest drainage, and exposure counts. Probability rasters were checked for values outside zero to one. Binary rasters were checked for no-data coding. Area calculations used pixel count multiplied by 0.0016 square kilometres for 40 metre pixels. Percentages used valid covered basin as denominator. Exposure tables retained all cities and the outside-city remainder so that city totals reconcile with basin totals. Figure panels were checked for legend overlap, clipped labels, north arrow placement, scale bar placement, and consistency between panel titles and table values.
+
+\section{Results}
+
+\subsection{A. Reference Distributions and Threshold Behaviour}
+
+Pooled permanent-water median backscatter is minus 18.03 decibels in VV and minus 22.04 decibels in VH. Observed flood medians are minus 17.08 and minus 21.29 decibels. Flood-prone locations in baseline and seasonal scenes have median VV of minus 10.68 decibels, and dry upland medians are minus 9.31 decibels in VV and minus 15.83 decibels in VH. Flood is therefore much darker than dry land but slightly brighter than stable permanent water, consistent with emergent vegetation, partial inundation, mixed pixels, and wind or surface roughness effects. Fig. 3 shows that a threshold can separate much of the flood distribution from dry land, but overlap remains.
+
+Seasonal permanent-water backscatter varies strongly by orbit. In September 2017, permanent-water VV median is minus 21.48 decibels for orbit 63, minus 17.62 decibels for orbit 92, and minus 21.15 decibels for orbit 165. A fixed threshold cannot represent these scene states equally. Reference normalization is therefore necessary. At the same time, orbit coverage differs spatially, so orbit effects are partly confounded with geography and event timing.
+
+Mean point F1 across nine event-orbit groups is 0.804 for fixed VV below minus 15 decibels, 0.784 for robust VV plus VH, 0.764 for robust VV, 0.745 for RTM upper bound, and 0.680 for RTM range. The RTM range performs poorly because very dark flood pixels fall below its lower bound and are rejected. For Cedar, the RTM upper-bound form is more defensible than the full range. This is an important adaptation of the Bangladesh RTM logic to a basin where flood pixels can be darker than the permanent-water reference interval. Raster probability, binary extent, and method-comparison maps are shown in Fig. 5, Fig. 6, and Fig. 7.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig05_probability_uncertainty_maps_600dpi.png}
+
+\caption{Peak flood probability and bootstrap uncertainty. Probability is a diagnostic surface because raw thresholding at 0.5 overpredicts basin flood area.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig06_binary_extent_permanent_water_600dpi.png}
+
+\caption{Headline binary flood extent with permanent water in blue and flood in red. Areas are covered-area extents where coverage is incomplete.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig07_method_comparison_600dpi.png}
+
+\caption{Method comparison for September 2016 and method areas for all events. Threshold choice changes mapped area severalfold. Duration is not shown here; see Fig. 4.}
+
+\end{figure*}
+
+\subsection{B. Probabilistic Model Transfer}
+
+Table I summarizes data and event characteristics. Table II summarizes pooled leave-one-event-out model performance. Reference-normalized VV plus VH is the best probability model, with receiver operating characteristic area under the curve of 0.9284, precision-recall area under the curve of 0.9320, Brier score of 0.0764, log loss of 0.2945, expected calibration error of 0.0515, and F1 of 0.8690 at probability 0.5. VV only gives F1 of 0.8069, while VH only gives F1 of 0.8619. VH therefore carries substantial flood information in this agricultural basin, and the dual-polarization model is more reliable than VV alone.
+
+\begin{table*}[!t]\footnotesize\caption{Data and flood events. Existing mask is the covered-area value inside the valid basin; March 2019 full-grid mask is 15.67 km2}\centering\begin{tabular}{llllll}\toprule
+
+Event & Peak discharge & Stage & Existing mask (covered) & Valid basin & Coverage \\
+
+Sep 2016 & 80,700 ft3/s & 21.97 ft & 40.48 km2 & 20,265.2 km2 & 100\% \\
+
+Sep 2018 & 60,100 ft3/s & 17.94 ft & 13.85 km2 & 16,682.3 km2 & 82.32\% \\
+
+Mar 2019 & 60,800 ft3/s & 18.32 ft & 14.63 km2 & 14,706.9 km2 & 72.57\% \\
+
+\bottomrule\end{tabular}\end{table*}
+
+\begin{table*}[!t]\footnotesize\caption{Pooled leave-one-event-out validation}\centering\begin{tabular}{llllll}\toprule
+
+Model & ROC-AUC & PR-AUC & Brier & ECE & F1 \\
+
+VV+VH & 0.9284 & 0.9320 & 0.0764 & 0.0515 & 0.8690 \\
+
+Full orbit/season/land cover & 0.9172 & 0.9156 & 0.1013 & 0.0812 & 0.8307 \\
+
+VV+VH+hydro main & 0.7680 & - & 0.4055 & - & 0.5846 \\
+
+Full+discharge interaction* & 0.9666 & 0.9576 & 0.0670 & 0.0452 & 0.8836 \\
+
+Fixed VV & - & - & - & - & 0.8386 \\
+
+RTM range & - & - & - & - & 0.8296 \\
+
+Robust VV & - & - & - & - & 0.8697 \\
+
+\bottomrule\end{tabular}\end{table*}
+
+The full orbit, season, and land-cover model does not improve event transfer. Its receiver operating characteristic area under the curve is 0.9172, Brier score is 0.1013, expected calibration error is 0.0812, and F1 is 0.8307. Conditioning interactions appear to overfit three events and orbit-event coverage confounding. Leave-one-orbit-out results are more favourable to conditioning in ranking but not in threshold performance. Weighted leave-one-orbit-out receiver operating characteristic area under the curve is 0.9382 for VV plus VH and 0.9447 for the full model, whereas F1 is 0.8560 and 0.8309. The full model ranks held-out orbit points slightly better but calibrates and thresholds worse. Fig. 8 shows receiver operating characteristic, precision-recall, and calibration behaviour. Fig. 9 shows event and orbit transfer. Fig. 10 summarizes error structure by land cover and orbit.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig08_roc_pr_calibration_oof_600dpi.png}
+
+\caption{Out-of-fold receiver operating characteristic, precision-recall, calibration, F1 and Brier score. Discharge interaction is exploratory.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig09_transferability_event_orbit_huc8_600dpi.png}
+
+\caption{Transferability by held-out event, relative orbit and HUC8 using leave-one-event-out predictions.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig10_error_landcover_orbit_600dpi.png}
+
+\caption{Error structure by land cover and relative orbit. Static 2016 land cover does not represent crop stage.}
+
+\end{figure*}
+
+Benchmark threshold F1 values in pooled leave-one-event-out evaluation are 0.8386 for fixed VV, 0.8296 for RTM range, 0.8697 for robust VV, and 0.8679 for robust VV plus VH. Robust thresholds are competitive in F1, but they do not provide calibrated probability or bootstrap uncertainty. The probabilistic model should therefore be judged by ranking, calibration, uncertainty, and raster behaviour together, not by F1 alone. Bootstrap standard deviation for the full point model has median 0.0078, mean 0.0211, and ninetieth percentile 0.0630. Most points are confident, but a minority near class boundaries carry materially higher uncertainty.
+
+\subsection{C. Hydrologic Conditioning: Collapse and Exploratory Interaction}
+
+Hydrologic main effects fail under event transfer. Adding hydrologic main effects to VV plus VH reduces receiver operating characteristic area under the curve to 0.7680, increases Brier score to 0.4055, and reduces F1 to 0.5846. Adding SAR-by-log-discharge interactions on top of main effects does not rescue the model. The reason is structural. Hydrologic variables are acquisition-level constants, so the model learns an event-level intercept shift. When a new event has discharge, soil moisture, snow, or temperature outside the training combination, the intercept extrapolates badly and calibration collapses.
+
+The full model with hydrologic main effects gives leave-one-event-out receiver operating characteristic area under the curve of 0.9422 and F1 of 0.8686, but leave-one-orbit-out F1 falls to 0.6962 with Brier score of 0.2465. The apparent event gain is not consistent across transfer designs. A discharge-interaction variant with no hydrologic main effects performs better in leave-one-event-out evaluation, with receiver operating characteristic area under the curve of 0.9666, precision-recall area under the curve of 0.9576, Brier score of 0.0670, expected calibration error of 0.0452, and F1 of 0.8836. Per-event receiver operating characteristic area under the curve is 0.996 for March 2019, 0.945 for September 2016, and 0.962 for September 2018. However, leave-one-orbit-out F1 is 0.8108, below VV plus VH at 0.8560. Because the interaction form was defined after observing main-effect failure, it is exploratory and requires confirmation on additional events before it can become the headline model.
+
+The physical interpretation is nevertheless plausible. Discharge should modify the meaning of a given SAR darkness rather than simply shift all probabilities by an event constant. A dark pixel at high discharge is more likely to be connected flood water, while the same darkness at low discharge may be wetland, wet soil, or crop state. Future work with more events should test discharge interaction prospectively, with event-level cross-validation and calibration reported before any operational claim.
+
+\subsection{D. Temporal Dynamics, Duration, and Snow Artefacts}
+
+September 2016 provides the cleanest temporal sequence. Flood-point wet fraction is 0.14 to 0.15 before the rise, reaches 0.807 on 24 September 2016, falls to 0.585 on 30 September, and reaches 0.254 by 12 October. Median apparent duration is 12 days, with interquartile range of 6 to 18 days and sample size of 819 points. Median onset lag is minus 3 days, peak lag is minus 3 days, and recession lag is plus 3 days relative to peak discharge. Fig. 4 shows the wet-fraction dynamics from which apparent duration is derived; Fig. 7 compares mapped extents by method and does not show duration.
+
+September 2018 is multi-peak. Wet fraction is already 0.862 on 8 September 2018 during an earlier discharge peak near 49,000 cubic feet per second, falls to 0.24 to 0.28, reaches 0.981 at peak discharge on 26 September, and remains 0.35 to 0.46 into October with a second rise. Median apparent duration is 24 days, with interquartile range of 12 to 24 days and sample size of 263 points. This duration mixes two flood waves and must not be read as one continuous inundation.
+
+March 2019 is snow-confounded. Before melt, flood-point wet fraction is 0.77 to 1.00 and non-flood wet fraction is 0.88 to 0.99 from 23 February to 12 March 2019. Wet snow and frozen or wet soil darken VV and VH like open water. At peak discharge, non-flood wet fraction drops to 0.060 while flood points remain at 0.989. Median apparent duration of 36 days and median onset lag of minus 24 days are snow artefacts, not flood onset or duration. A snow-state gate is required before March duration can be claimed. The pre-event darkening gate used for raster extent is one such gate, but point-duration estimates before melt remain invalid as flood duration.
+
+RTM wet fraction tracks probability wet fraction near peak but is noisier in snow and lower on receding passes. Temporal probability therefore provides a richer diagnostic than binary extent alone, provided snow and multi-peak structure are stated. Apparent duration is interval-censored by six-to-twelve-day revisit and by orbit coverage. It should be reported as apparent wet duration at sample points, not as exact inundation duration for every pixel.
+
+\subsection{E. Raster Probability Maps and the Prevalence-Shift Failure}
+
+Fig. 5 shows peak flood-probability maps for the three events. Fig. 6 shows headline binary flood with permanent water in blue and flood in red, following the visual logic of Ahmed et al. [5] but with larger readable panels. Fig. 7 compares fixed, RTM, robust, probabilistic, and existing-mask extents for September 2016 and method areas for all events; apparent duration is shown through the wet-fraction dynamics in Fig. 4.
+
+Raw probability thresholded at 0.5 overpredicts flood area severely. Raw areas are 804.39 square kilometres for September 2016, 213.04 square kilometres for September 2018, and 1,143.04 square kilometres for March 2019. Existing masks within the same valid covered basin are 40.48, 13.85, and 14.63 square kilometres; the March 2019 full-grid mask is 15.67 square kilometres, of which 14.63 square kilometres fall inside the covered area. Intersection over union is only 3.9, 6.4, and 1.2 percent. Per-composite permanent-water renormalization made areas worse and was rejected. The failure is a prevalence-shift and negative-class representation problem. Labelled prevalence is about 37 percent, basin flood prevalence is below 1 percent, and dark wetland, wet soil, crop, and seasonal-water surfaces are underrepresented as negatives.
+
+The anomaly-gated headline binary produces areas of 63.73 square kilometres for September 2016, 11.55 square kilometres for September 2018, and 31.89 square kilometres for March 2019. Intersection over union against the existing mask is 30.6, 30.9, and 34.4 percent. These values are not high in an absolute sense, because the existing mask is itself a threshold product with different dates, coverage, and cleaning rules. They are, however, physically plausible extents concentrated along drainage corridors, unlike the raw probability threshold. September 2018 darkening is weakened because the pre-event window already contains the earlier flood wave. March 2019 headline area remains larger than the existing mask, consistent with snow and wet-soil contamination that the darkening gate reduces but does not eliminate.
+
+Method comparison for September 2016 gives fixed VV area of 25.41 square kilometres, RTM range area of 74.60 square kilometres, robust VV plus VH area of 126.86 square kilometres, headline probabilistic area of 63.73 square kilometres, and existing-mask area of 40.48 square kilometres. Stable permanent water is 87.31 square kilometres. No method is treated as truth. The comparison shows that threshold choice changes mapped flood area by a factor of about five among plausible methods, before exposure is even calculated. Reporting a single binary area without method sensitivity would therefore be misleading.
+
+Uncertainty maps show bootstrap standard deviation. Most basin pixels have low model uncertainty, while uncertainty concentrates near flood boundaries, dark non-flood surfaces, and coverage transitions. Bootstrap uncertainty does not capture the prevalence-shift failure. A pixel can have low bootstrap variance and still be systematically misclassified because the training negative class does not represent that surface. Uncertainty communication must therefore combine bootstrap standard deviation with method range and coverage masks.
+
+\subsection{F. Relative Depth Class and Exposure}
+
+Fig. 11 shows relative depth class and gauge consistency. The share of headline flood area with height above nearest drainage at or below 0.5 metres is 68.7 percent for September 2016, 77.6 percent for September 2018, and 76.0 percent for March 2019. Flood height-above-nearest-drainage median is 0.032, 0.001, and 0.000 metres, and the ninetieth percentile is 3.78, 2.45, and 3.99 metres. Cedar Rapids peak stage and discharge do not map monotonically to the ninetieth percentile across three events, so no depth-validation claim is made. The defensible product is relative low-lying class inside detected flood, not absolute depth.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig11_depth_proxy_gauge_600dpi.png}
+
+\caption{Relative HAND depth class and gauge consistency. HAND class is not hydraulic depth.}
+
+\end{figure*}
+
+Table III summarizes map area and exposure. Detected flood is mainly rural and crop dominated. Crop and pasture area inside headline flood is 48.89 square kilometres in September 2016, 5.59 square kilometres in September 2018, and 17.76 square kilometres in March 2019. Road length inside detected flood is 34.94, 6.22, and 21.85 kilometres. Census block population at internal points inside detected flood is 387, 51, and 99 people. No critical facilities fall inside the headline detected extent in any event.
+
+\begin{table*}[!t]\footnotesize\caption{Headline map area and exposure}\centering\begin{tabular}{lllllll}\toprule
+
+Event & Flood km2 & IoU \% & Buildings & Roads km & Crop km2 & Census pop. \\
+
+Sep 2016 & 63.73 & 30.6 & 9 & 34.94 & 48.89 & 387 \\
+
+Sep 2018 & 11.55 & 30.9 & 1 & 6.22 & 5.59 & 51 \\
+
+Mar 2019 & 31.89 & 34.4 & 25 & 21.85 & 17.76 & 99 \\
+
+\bottomrule\end{tabular}\end{table*}
+
+Building exposure is very small in the detected extent: 9 Overture buildings in September 2016, 1 in September 2018, and 25 in March 2019. National Structure Inventory structures number 8, 9, and 17. Exposed value is 6.69 million dollars, 3.99 million dollars, and 390.47 million dollars. The March 2019 value is dominated by a few industrial outliers, with the top pixel contributing 309 million dollars of the 390 million dollar total. It must not be headlined without that caveat. Exposed value is not damage. Building exposure is a lower bound because urban SAR double bounce and levees suppress detection, and existing masks contain only five, one, and zero building centroids for the three events.
+
+Probability-weighted expected exposure using gated probability is much larger, with expected buildings of 3,067, 1,772, and 675. It is diagnostic only because raw probability overpredicts basin prevalence. Threshold and method ranges are therefore essential. Exposure uncertainty is dominated by extent-method choice and urban detection failure, not by small variations in exposure databases. Fig. 12 shows exposure by event, city, and hydrologic unit. Fig. 13 summarizes an operational workflow and the quality gates required before map release.
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig12_exposure_city_huc8_600dpi.png}
+
+\caption{Exposure by HUC8, city and event. Detected flood is mainly rural and crop dominated; building exposure is a lower bound and exposed value is not damage.}
+
+\end{figure*}
+
+\begin{figure*}[!t]\centering\includegraphics[width=0.54\textwidth]{figures/07_fig13_operational_workflow_throughput_600dpi.png}
+
+\caption{Operational workflow, measured stored-product throughput, data volume and coverage limits. Throughput is not operational latency.}
+
+\end{figure*}
+
+
+\#\# G. Sensitivity and Failure Modes
+
+Sensitivity analysis shows that the largest uncertainty is not small coefficient variation but structural choice. Fixed threshold, RTM range, robust threshold, raw probability, and anomaly-gated probability produce September 2016 areas from 25.41 to 804.39 square kilometres. Even after excluding the failed raw probability threshold, plausible binary methods range from 25.41 to 126.86 square kilometres. This range should accompany any exposure estimate. A building count derived from one extent is not comparable with a building count derived from another extent unless method, coverage, threshold, cleaning, and permanent-water treatment are identical.
+
+Failure modes cluster in predictable surfaces. Dark wetlands and seasonal water can satisfy probability criteria without new riverine flooding. Wet soil after rainfall can darken before overbank flow occurs. Harvested or senescent crops can change backscatter between pre-event and peak composites. Snow can darken large areas before meltwater reaches channels. Urban pixels can remain bright during flooding. Sloped pixels can produce shadow-like darkness, which is why slope screening is applied. Speckle creates isolated pixels, which is why majority and component cleaning are applied. None of these filters is perfect. Together they convert an overpredictive probability surface into a conservative detected extent.
+
+The conservative nature of the headline extent should be explicit. Probability at or above 0.7 has high point precision but lower recall. Darkening requires change from the selected pre-event composite. Slope screening removes some true flood pixels on banks and terraces. Component cleaning removes small isolated inundation. Permanent-water exclusion removes lakes and rivers that may expand during flood. The headline extent is therefore best interpreted as detected new flood water outside stable permanent water, not as total surface water and not as complete inundation. This interpretation aligns with flood-extent mapping practice in which permanent water and flood water are reported separately.
+
+Coverage sensitivity is also material. September 2018 and March 2019 peak composites cover only part of the basin. Comparing their raw areas with September 2016 full-coverage area would understate those events. Percentages of valid basin and coverage fractions must therefore be reported beside area. Exposure counts for partially covered events are covered-area counts. A future operational system should fill coverage through additional orbits, descending passes where available, or explicit no-data masks that prevent users from reading white space as dry land.
+
+\section{Discussion and Conclusion}
+
+The central lesson is that SAR flood probability must be validated at the scale at which it will be used. Point validation showed strong ranking and reasonable calibration for reference-normalized VV plus VH. Raster application exposed a different failure mode caused by prevalence shift and unrepresentative negatives. Both results are true. A study that reported only point metrics would overstate operational readiness. A study that reported only binary area would hide the diagnostic value of probability and uncertainty. The defensible workflow reports probability as a diagnostic surface, uses anomaly gating for headline extent, and carries method sensitivity into exposure.
+
+Reference normalization is supported by the data. Permanent-water backscatter varies by orbit and season enough to undermine fixed thresholds, and flood backscatter is close to permanent water but not identical. RTM logic is useful, but the full RTM range rejects very dark flood pixels in Cedar. The upper-bound form and robust thresholds are more appropriate. This adaptation matters when transferring methods between basins. A dynamic threshold developed for monsoon compound flooding in northeastern Bangladesh cannot be copied to a snowmelt and row-crop basin without testing lower-bound behaviour, snow contamination, crop phenology, and orbit coverage.
+
+Conditioning results are mixed and should not be oversold. Orbit, season, and land-cover interactions do not improve held-out event F1. Hydrologic main effects collapse calibration. Discharge interaction is physically plausible and improves leave-one-event-out metrics, but it was exploratory and does not improve leave-one-orbit-out F1. With three events, hydrologic conditioning is an extrapolation problem. More events, including non-flood high-soil-moisture scenes, rain-on-snow scenes, and summer crop-stage scenes, are needed before conditioning can be claimed as a general improvement. Incidence angle remains unavailable in the metadata used here. Relative orbit is not a substitute for incidence angle, and future work should obtain annotation metadata before making incidence-conditioned claims.
+
+Snow is a first-order limitation for March flood dynamics. Wet snow darkens SAR backscatter and creates apparent onset weeks before discharge peak. Non-flood wet fraction near 0.9 before melt is a clear warning that probability alone cannot separate wet snow from open water in this setting. Temperature, snow depth, snowfall, and pre-event darkening gates should be applied before duration is calculated. Even then, March duration should be labelled apparent wet duration unless independent optical, gauge, or field evidence confirms open-water inundation.
+
+Exposure results require equal care. Detected flood is mostly crop and rural land, so crop and road exposure are more robust than building exposure. Urban building exposure is a lower bound, not a complete count of affected buildings. Exposed value is not damage and can be dominated by single industrial structures. Probability-weighted exposure is not a solution when probability is miscalibrated at basin prevalence. Decision makers should receive detected extent, method range, coverage, and lower-bound language together.
+
+Several limitations remain. Only three events and nine labelled flood acquisitions are available. Orbit coverage is incomplete for September 2018 and March 2019 peak composites. Land cover is broad and crop stage is not modelled. Height above nearest drainage supports relative class only. The existing mask is a comparator, not ground truth, and its generation history includes one Department of Natural Resources screening step. Department of Natural Resources agreement is therefore supportive rather than fully independent. These limitations do not invalidate the workflow, but they define the claim boundary.
+
+In conclusion, reference-normalized VV plus VH provides the most reliable event-transfer probability model for Cedar River SAR flood mapping, with leave-one-event-out receiver operating characteristic area under the curve of 0.9284 and F1 of 0.8690. Conditioning by orbit, season, land cover, and hydrologic main effects does not reliably improve transfer in a three-event sample. Discharge interaction is promising but exploratory. Raw raster probability at 0.5 overpredicts flood area severely, while probability at or above 0.7 combined with pre-event darkening, slope screening, permanent-water exclusion, and spatial cleaning gives headline extents of 63.73, 11.55, and 31.89 square kilometres with intersection over union of about 31 to 34 percent against existing masks. Apparent duration is credible for September 2016, multi-wave for September 2018, and snow-artefacted for March 2019. Relative depth class and rural crop and road exposure are defensible, while absolute depth and complete building exposure are not. The operational recommendation is to release probability, uncertainty, coverage, anomaly-gated extent, and method range as one product, with snow and prevalence-shift gates applied before any flood claim is made.
+
+
+Operational implementation should begin with scene calibration and coverage reporting, not with a binary map alone. For each acquisition, the system should estimate permanent-water reference statistics, normalize VV and VH, predict probability and bootstrap uncertainty, apply snow and darkening gates, and publish coverage and method sensitivity with the extent. If snow depth, temperature, or non-flood wet fraction indicates wet snow, duration and onset should be suppressed or flagged. If pre-event imagery already contains flood water, darkening should be interpreted cautiously and an earlier reference should be sought. If urban exposure is required, SAR extent should be combined with hydraulic modelling, optical imagery, gauge data, or building-level flood information rather than treated as complete.
+
+Future research should expand the event sample before expanding model complexity. Additional September, spring snowmelt, rain-on-snow, and summer convective events would allow hydrologic conditioning to be tested prospectively. Negative sampling should deliberately include dark wetlands, wet soil, harvested fields, seasonal water, and snow-covered land so that basin prevalence shift is reduced. Incidence angle should be recovered from annotation metadata and tested as a continuous geometric covariate. Crop stage should be represented by time-varying vegetation indices or crop calendars rather than static land cover alone. Depth estimation should move from relative height-above-nearest-drainage class to a hydraulic or gauge-linked model with levees, bridges, and datum control. Until those data exist, relative class is the honest product.
+
+The results also clarify the role of VH polarization. VH is often treated as secondary to VV for flood mapping because VV provides strong water-land contrast. In Cedar, VH-only point performance is close to the dual-polarization model and better than VV only by F1. Vegetation structure, crop state, and volume scattering likely contribute to this behaviour. Dual polarization should therefore be retained even when VV thresholding is used as a benchmark. Future sensor selection should not discard VH on the assumption that VV alone is sufficient for agricultural flood mapping.
+
+The study does not claim that the anomaly-gated extent is the best possible extent. It claims that the gated extent is defensible under the available evidence and that raw probability thresholding is not. A larger negative sample representing dark non-flood surfaces could recalibrate probability for basin prevalence. A prevalence correction could adjust intercept using expected flood fraction, but that fraction varies by event and coverage. A two-stage model could first classify surface state, including snow, wetland, crop, urban, and open water, and then estimate flood probability within each state. These are promising directions, but they require validation data that represent the basin rather than only inventory points.
+
+A final methodological point concerns threshold selection. The probability threshold of 0.7 was selected because out-of-fold point precision is high and raster area becomes physically plausible when combined with darkening. It should not be treated as a universal constant. Threshold choice depends on prevalence, negative sampling, season, land cover, and the cost of omission relative to commission. Emergency response may prefer higher recall, whereas exposure accounting may prefer higher precision. The manuscript therefore reports probability and method range so that users can choose an operating point transparently rather than inheriting a hidden threshold decision.
+
+The archive should preserve negative results with the same care as headline results. Raw probability area, hydrologic main-effect collapse, snow-contaminated duration, and incomplete coverage are part of the scientific record. Removing them would make the method appear more transferable than the evidence supports. Future users need to know which gates failed, which thresholds were rejected, and which products are diagnostic. That transparency is especially important for flood mapping because overconfident extent products can affect emergency response, infrastructure inspection, insurance interpretation, and public communication. A conservative map with stated limits is more useful than a precise-looking map with hidden failure modes.
+
+Reviewers should be able to reproduce the audit from stored tables without rerunning every acquisition. The evidence pack therefore records source files, exact denominators, coverage, threshold rules, and do-not-quote values. This is not administrative detail. In flood mapping, denominator choice alone can change area percentage, exposure rate, and apparent method ranking. Explicit denominators protect both authors and users from accidental overclaiming.
+
+
+\# DATA AVAILABILITY
+
+Sentinel-1 data are available from Microsoft Planetary Computer and Copernicus sources. Discharge and stage are available from United States Geological Survey National Water Information System stations 05464000 and 05464500. Weather data are available from the Iowa Environmental Mesonet. ERA5 reanalysis is available through Open-Meteo and Copernicus Climate Data Store. Step tables, code, notebooks, and figure-generation scripts are organized by step in the project Drive folder. Private or restricted exposure inputs should be shared only under their source licences.
+
+\begin{thebibliography}{99}
+
+\bibitem{SMITH1997Satellite} L. C. Smith, ``Satellite remote sensing of river inundation area, stage, and discharge: a review,'' Hydrological Processes, vol. 11, no. 10, pp. 1427-1439, 1997. doi: 10.1002/(sici)1099-1085(199708)11:10<1427::aid-hyp473>3.0.co;2-s.
+
+\bibitem{Schumann2015Microwave} G. J. P. Schumann and D. K. Moller, ``Microwave remote sensing of flood inundation,'' Physics and Chemistry of the Earth, Parts A/B/C, vol. 83-84, pp. 84-95, 2015. doi: 10.1016/j.pce.2015.05.002.
+
+\bibitem{Tellman2021Satellite} B. Tellman et al., ``Satellite imaging reveals increased proportion of population exposed to floods,'' Nature, vol. 596, no. 7870, pp. 80-86, 2021. doi: 10.1038/s41586-021-03695-w.
+
+\bibitem{Merz2021Causes} B. Merz et al., ``Causes, impacts and patterns of disastrous river floods,'' Nature Reviews Earth \& Environment, vol. 2, no. 9, pp. 592-609, 2021. doi: 10.1038/s43017-021-00195-3.
+
+\bibitem{ahmed2026dynamic} R. U. Ahmed, M. M. Rashid, and E. H. Habib, ``Flood Extent Mapping From SAR Images by a Dynamic Threshold: A Case Study of 2022 Compound Flood in Northeastern Bangladesh,'' IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, vol. 19, pp. 3488-3501, 2026. doi: 10.1109/JSTARS.2025.3647843.
+
+\bibitem{Martinis2009Towards} S. Martinis, A. Twele, and S. Voigt, ``Towards operational near real-time flood detection using a split-based automatic thresholding procedure on high resolution TerraSAR-X data,'' Natural Hazards and Earth System Sciences, vol. 9, no. 2, pp. 303-314, 2009. doi: 10.5194/nhess-9-303-2009.
+
+\bibitem{Mason2010Flood} D. C. Mason, R. Speck, B. Devereux, G. J. P. Schumann, J. C. Neal, and P. D. Bates, ``Flood Detection in Urban Areas Using TerraSAR-X,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 48, no. 2, pp. 882-894, 2010. doi: 10.1109/tgrs.2009.2029236.
+
+\bibitem{Matgen2011Towards} P. Matgen, R. Hostache, G. Schumann, L. Pfister, L. Hoffmann, and H. H. G. Savenije, ``Towards an automated SAR-based flood monitoring system: Lessons learned from two case studies,'' Physics and Chemistry of the Earth, Parts A/B/C, vol. 36, no. 7-8, pp. 241-252, 2011. doi: 10.1016/j.pce.2010.12.009.
+
+\bibitem{Pulvirenti2011Flood} L. Pulvirenti, M. Chini, N. Pierdicca, L. Guerriero, and P. Ferrazzoli, ``Flood monitoring using multi-temporal COSMO-SkyMed data: Image segmentation and signature interpretation,'' Remote Sensing of Environment, vol. 115, no. 4, pp. 990-1002, 2011. doi: 10.1016/j.rse.2010.12.002.
+
+\bibitem{Mason2012Near} D. C. Mason, I. J. Davenport, J. C. Neal, G. J. P. Schumann, and P. D. Bates, ``Near Real-Time Flood Detection in Urban and Rural Areas Using High-Resolution Synthetic Aperture Radar Images,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 50, no. 8, pp. 3041-3052, 2012. doi: 10.1109/tgrs.2011.2178030.
+
+\bibitem{Twele2016Sentinel} A. Twele, W. Cao, S. Plank, and S. Martinis, ``Sentinel-1-based flood mapping: a fully automated processing chain,'' International Journal of Remote Sensing, vol. 37, no. 13, pp. 2990-3004, 2016. doi: 10.1080/01431161.2016.1192304.
+
+\bibitem{Otsu1979Threshold} N. Otsu, ``A Threshold Selection Method from Gray-Level Histograms,'' IEEE Transactions on Systems, Man, and Cybernetics, vol. 9, no. 1, pp. 62-66, 1979. doi: 10.1109/tsmc.1979.4310076.
+
+\bibitem{Kittler1986Minimum} J. Kittler and J. Illingworth, ``Minimum error thresholding,'' Pattern Recognition, vol. 19, no. 1, pp. 41-47, 1986. doi: 10.1016/0031-3203(86)90030-0.
+
+\bibitem{Li1993Minimum} C. H. Li and C. K. Lee, ``Minimum cross entropy thresholding,'' Pattern Recognition, vol. 26, no. 4, pp. 617-625, 1993. doi: 10.1016/0031-3203(93)90115-d.
+
+\bibitem{Liang2020Local} J. Liang and D. Liu, ``A local thresholding approach to flood water delineation using Sentinel-1 SAR imagery,'' ISPRS Journal of Photogrammetry and Remote Sensing, vol. 159, pp. 53-62, 2020. doi: 10.1016/j.isprsjprs.2019.10.017.
+
+\bibitem{Linhart2010Floods} M. S. Linhart and D. A. Eash, ``Floods of May 30 to June 15, 2008, in the Iowa River and Cedar River Basins, eastern Iowa,'' U.S. Geological Survey Open-File Report 2010-1190, 2010. doi: 10.3133/ofr20101190.
+
+\bibitem{Villarini2020Attribution} G. Villarini, W. Zhang, F. Quintero, W. F. Krajewski, and G. A. Vecchi, ``Attribution of the impacts of the 2008 flooding in Cedar Rapids (Iowa) to anthropogenic forcing,'' Environmental Research Letters, vol. 15, no. 11, Art. no. 114057, 2020. doi: 10.1088/1748-9326/abc5e5.
+
+\bibitem{Demir2013Towards} I. Demir and W. F. Krajewski, ``Towards an integrated Flood Information System: Centralized data access, analysis, and visualization,'' Environmental Modelling \& Software, vol. 50, pp. 77-84, 2013. doi: 10.1016/j.envsoft.2013.08.009.
+
+\bibitem{Krajewski2017Real} W. F. Krajewski et al., ``Real-Time Flood Forecasting and Information System for the State of Iowa,'' Bulletin of the American Meteorological Society, vol. 98, no. 3, pp. 539-554, 2017. doi: 10.1175/bams-d-15-00243.1.
+
+\bibitem{Slater2016Recent} L. J. Slater and G. Villarini, ``Recent trends in U.S. flood risk,'' Geophysical Research Letters, vol. 43, no. 24, 2016. doi: 10.1002/2016gl071199.
+
+\bibitem{Mallakpour2015Changing} I. Mallakpour and G. Villarini, ``The changing nature of flooding across the central United States,'' Nature Climate Change, vol. 5, no. 3, pp. 250-254, 2015. doi: 10.1038/nclimate2516.
+
+\bibitem{Giustarini2016Probabilistic} L. Giustarini et al., ``Probabilistic Flood Mapping Using Synthetic Aperture Radar Data,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 54, no. 12, pp. 6958-6969, 2016. doi: 10.1109/tgrs.2016.2592951.
+
+\bibitem{Schlaffer2017Probabilistic} S. Schlaffer, M. Chini, L. Giustarini, and P. Matgen, ``Probabilistic mapping of flood-induced backscatter changes in SAR time series,'' International Journal of Applied Earth Observation and Geoinformation, vol. 56, pp. 77-87, 2017. doi: 10.1016/j.jag.2016.12.003.
+
+\bibitem{Ta2024Dynamic} L. Ta et al., ``Dynamic flood mapping by a normalized probabilistic classification method using satellite radar amplitude time series,'' GIScience \& Remote Sensing, vol. 61, no. 1, Art. no. 2380125, 2024. doi: 10.1080/15481603.2024.2380125.
+
+\bibitem{Liang2025Rapid} J. Liang, D. Liu, L. Feng, and K. Huang, ``Rapid Probabilistic Inundation Mapping Using Local Thresholds and Sentinel-1 SAR Data on Google Earth Engine,'' Remote Sensing, vol. 17, no. 10, Art. no. 1747, 2025. doi: 10.3390/rs17101747.
+
+\bibitem{Khanh2026Uncertainty} D. X. Khanh and X.-H. Le, ``An uncertainty-aware framework for flood extent and depth mapping from Sentinel-1 SAR via multi-event calibration under limited reference conditions,'' Environmental Research Communications, vol. 8, no. 7, Art. no. 075024, 2026. doi: 10.1088/2515-7620/ae88de.
+
+\bibitem{Miakhil2026Unsupervised} S. U. Miakhil, W. A. Velasquez Hurtado, D. Tapete, and P. Gamba, ``Unsupervised Continuous Flood Mapping From Multitemporal, Multiview, and Multisensor SAR Sequences,'' IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, vol. 19, pp. 24395-24417, 2026. doi: 10.1109/jstars.2026.3707063.
+
+\bibitem{Paloscia2013Soil} S. Paloscia, S. Pettinato, E. Santi, C. Notarnicola, L. Pasolli, and A. Reppucci, ``Soil moisture mapping using Sentinel-1 images: Algorithm and preliminary validation,'' Remote Sensing of Environment, vol. 134, pp. 234-248, 2013. doi: 10.1016/j.rse.2013.02.027.
+
+\bibitem{BauerMarschallinger2019Toward} B. Bauer-Marschallinger et al., ``Toward Global Soil Moisture Monitoring With Sentinel-1: Harnessing Assets and Overcoming Obstacles,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 57, no. 1, pp. 520-539, 2019. doi: 10.1109/tgrs.2018.2858004.
+
+\bibitem{Nagler2000Retrieval} T. Nagler and H. Rott, ``Retrieval of wet snow by means of multitemporal SAR data,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 38, no. 2, pp. 754-765, 2000. doi: 10.1109/36.842004.
+
+\bibitem{Magagi2003Optimal} R. Magagi and M. Bernier, ``Optimal conditions for wet snow detection using RADARSAT SAR data,'' Remote Sensing of Environment, vol. 84, no. 2, pp. 221-233, 2003. doi: 10.1016/s0034-4257(02)00104-9.
+
+\bibitem{Nagler2016Advancements} T. Nagler, H. Rott, E. Ripper, G. Bippus, and M. Hetzenecker, ``Advancements for Snowmelt Monitoring by Means of Sentinel-1 SAR,'' Remote Sensing, vol. 8, no. 4, Art. no. 348, 2016. doi: 10.3390/rs8040348.
+
+\bibitem{Lievens2019Snow} H. Lievens et al., ``Snow depth variability in the Northern Hemisphere mountains observed from space,'' Nature Communications, vol. 10, no. 1, Art. no. 4629, 2019. doi: 10.1038/s41467-019-12566-y.
+
+\bibitem{Vreugdenhil2018Sensitivity} M. Vreugdenhil et al., ``Sensitivity of Sentinel-1 Backscatter to Vegetation Dynamics: An Austrian Case Study,'' Remote Sensing, vol. 10, no. 9, Art. no. 1396, 2018. doi: 10.3390/rs10091396.
+
+\bibitem{Hosseini2017Multi} M. Hosseini and H. McNairn, ``Using multi-polarization C- and L-band synthetic aperture radar to estimate biomass and soil moisture of wheat fields,'' International Journal of Applied Earth Observation and Geoinformation, vol. 58, pp. 50-64, 2017. doi: 10.1016/j.jag.2017.01.006.
+
+\bibitem{Clement2017Multi} M. A. Clement, C. G. Kilsby, and P. Moore, ``Multi‐temporal synthetic aperture radar flood mapping using change detection,'' Journal of Flood Risk Management, vol. 11, no. 2, pp. 152-168, 2017. doi: 10.1111/jfr3.12303.
+
+\bibitem{Hostache2018Near} R. Hostache et al., ``Near‐Real‐Time Assimilation of SAR‐Derived Flood Maps for Improving Flood Forecasts,'' Water Resources Research, vol. 54, no. 8, pp. 5516-5535, 2018. doi: 10.1029/2017wr022205.
+
+\bibitem{Chini2019Sentinel} M. Chini, R. Pelich, L. Pulvirenti, N. Pierdicca, R. Hostache, and P. Matgen, ``Sentinel-1 InSAR Coherence to Detect Floodwater in Urban Areas: Houston and Hurricane Harvey as A Test Case,'' Remote Sensing, vol. 11, no. 2, Art. no. 107, 2019. doi: 10.3390/rs11020107.
+
+\bibitem{DeVries2020Rapid} B. DeVries, C. Huang, J. Armston, W. Huang, J. W. Jones, and M. W. Lang, ``Rapid and robust monitoring of flood events using Sentinel-1 and Landsat data on the Google Earth Engine,'' Remote Sensing of Environment, vol. 240, Art. no. 111664, 2020. doi: 10.1016/j.rse.2020.111664.
+
+\bibitem{Bonafilia2020Sen} D. Bonafilia, B. Tellman, T. Anderson, and E. Issenberg, ``Sen1Floods11: a georeferenced dataset to train and test deep learning flood algorithms for Sentinel-1,'' 2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW), pp. 835-845, 2020. doi: 10.1109/cvprw50498.2020.00113.
+
+\bibitem{BauerMarschallinger2022Satellite} B. Bauer-Marschallinger et al., ``Satellite-Based Flood Mapping through Bayesian Inference from a Sentinel-1 SAR Datacube,'' Remote Sensing, vol. 14, no. 15, Art. no. 3673, 2022. doi: 10.3390/rs14153673.
+
+\bibitem{Tupas2023Intercomparison} M. E. Tupas, F. Roth, B. Bauer-Marschallinger, and W. Wagner, ``An Intercomparison of Sentinel-1 Based Change Detection Algorithms for Flood Mapping,'' Remote Sensing, vol. 15, no. 5, Art. no. 1200, 2023. doi: 10.3390/rs15051200.
+
+\bibitem{Dadhich2026Performance} G. Dadhich, M. Babel, H. Miyazaki, I. Pal, N. K. Tripathi, and S. G. P. Virdis, ``Performance Evaluation of Automated Flood Inundation Mapping Techniques Using Multi‐Temporal Sentinel‐1 SAR Data,'' Journal of Flood Risk Management, vol. 19, no. 2, Art. no. e70201, 2026. doi: 10.1111/jfr3.70201.
+
+\bibitem{Giustarini2015Flood} L. Giustarini, M. Chini, R. Hostache, F. Pappenberger, and P. Matgen, ``Flood Hazard Mapping Combining Hydrodynamic Modeling and Multi Annual Remote Sensing data,'' Remote Sensing, vol. 7, no. 10, pp. 14200-14226, 2015. doi: 10.3390/rs71014200.
+
+\bibitem{Tsyganskaya2018Sar} V. Tsyganskaya, S. Martinis, P. Marzahn, and R. Ludwig, ``SAR-based detection of flooded vegetation – a review of characteristics and approaches,'' International Journal of Remote Sensing, vol. 39, no. 8, pp. 2255-2293, 2018. doi: 10.1080/01431161.2017.1420938.
+
+\bibitem{Nemni2020Fully} E. Nemni, J. Bullock, S. Belabbes, and L. Bromley, ``Fully Convolutional Neural Network for Rapid Flood Segmentation in Synthetic Aperture Radar Imagery,'' Remote Sensing, vol. 12, no. 16, Art. no. 2532, 2020. doi: 10.3390/rs12162532.
+
+\bibitem{MateoGarcia2021Towards} G. Mateo-Garcia et al., ``Towards global flood mapping onboard low cost satellites with machine learning,'' Scientific Reports, vol. 11, no. 1, Art. no. 7249, 2021. doi: 10.1038/s41598-021-86650-z.
+
+\bibitem{Bangira2021Flood} T. Bangira, L. Iannini, M. Menenti, A. van Niekerk, and Z. Vekerdy, ``Flood Extent Mapping in the Caprivi Floodplain Using Sentinel-1 Time Series,'' IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, vol. 14, pp. 5667-5683, 2021. doi: 10.1109/jstars.2021.3083517.
+
+\bibitem{Amitrano2024Flood} D. Amitrano, G. Di Martino, A. Di Simone, and P. Imperatore, ``Flood Detection with SAR: A Review of Techniques and Datasets,'' Remote Sensing, vol. 16, no. 4, Art. no. 656, 2024. doi: 10.3390/rs16040656.
+
+\bibitem{McFEETERS1996Use} S. K. McFEETERS, ``The use of the Normalized Difference Water Index (NDWI) in the delineation of open water features,'' International Journal of Remote Sensing, vol. 17, no. 7, pp. 1425-1432, 1996. doi: 10.1080/01431169608948714.
+
+\bibitem{Xu2006Modification} H. Xu, ``Modification of normalised difference water index (NDWI) to enhance open water features in remotely sensed imagery,'' International Journal of Remote Sensing, vol. 27, no. 14, pp. 3025-3033, 2006. doi: 10.1080/01431160600589179.
+
+\bibitem{Feyisa2014Automated} G. L. Feyisa, H. Meilby, R. Fensholt, and S. R. Proud, ``Automated Water Extraction Index: A new technique for surface water mapping using Landsat imagery,'' Remote Sensing of Environment, vol. 140, pp. 23-35, 2014. doi: 10.1016/j.rse.2013.08.029.
+
+\bibitem{Pekel2016High} J.-F. Pekel, A. Cottam, N. Gorelick, and A. S. Belward, ``High-resolution mapping of global surface water and its long-term changes,'' Nature, vol. 540, no. 7633, pp. 418-422, 2016. doi: 10.1038/nature20584.
+
+\bibitem{BRIER1950Verification} G. W. Brier, ``VERIFICATION OF FORECASTS EXPRESSED IN TERMS OF PROBABILITY,'' Monthly Weather Review, vol. 78, no. 1, pp. 1-3, 1950. doi: 10.1175/1520-0493(1950)078<0001:vofeit>2.0.co;2.
+
+\bibitem{Murphy1973New} A. H. Murphy, ``A New Vector Partition of the Probability Score,'' Journal of Applied Meteorology, vol. 12, no. 4, pp. 595-600, 1973. doi: 10.1175/1520-0450(1973)012<0595:anvpot>2.0.co;2.
+
+\bibitem{NiculescuMizil2005Predicting} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' Proceedings of the 22nd international conference on Machine learning - ICML '05, pp. 625-632, 2005. doi: 10.1145/1102351.1102430.
+
+\bibitem{Platt1999Probabilistic} J. C. Platt, ``Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods,'' Advances in Large Margin Classifiers, pp. 61-74, MIT Press, 1999.
+
+\bibitem{VanCalster2019Calibration} B. Van Calster, D. J. McLernon, M. van Smeden, L. Wynants, and E. W. Steyerberg, ``Calibration: the Achilles heel of predictive analytics,'' BMC Medicine, vol. 17, no. 1, Art. no. 230, 2019. doi: 10.1186/s12916-019-1466-7.
+
+\bibitem{Fawcett2006Introduction} T. Fawcett, ``An introduction to ROC analysis,'' Pattern Recognition Letters, vol. 27, no. 8, pp. 861-874, 2006. doi: 10.1016/j.patrec.2005.10.010.
+
+\bibitem{Saito2015Precision} T. Saito and M. Rehmsmeier, ``The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets,'' PLOS ONE, vol. 10, no. 3, Art. no. e0118432, 2015. doi: 10.1371/journal.pone.0118432.
+
+\bibitem{Ulaby1978Microwave} F. T. Ulaby, P. P. Batlivala, and M. C. Dobson, ``Microwave Backscatter Dependence on Surface Roughness, Soil Moisture, and Soil Texture: Part I-Bare Soil,'' IEEE Transactions on Geoscience Electronics, vol. 16, no. 4, pp. 286-295, 1978. doi: 10.1109/tge.1978.294586.
+
+\bibitem{Oh2004Quantitative} Y. Oh, ``Quantitative Retrieval of Soil Moisture Content and Surface Roughness From Multipolarized Radar Observations of Bare Soil Surfaces,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 42, no. 3, pp. 596-601, 2004. doi: 10.1109/tgrs.2003.821065.
+
+\bibitem{Schlaffer2015Flood} S. Schlaffer, P. Matgen, M. Hollaus, and W. Wagner, ``Flood detection from multi-temporal SAR data using harmonic analysis and change detection,'' International Journal of Applied Earth Observation and Geoinformation, vol. 38, pp. 15-24, 2015. doi: 10.1016/j.jag.2014.12.001.
+
+\bibitem{Chini2020Systematic} M. Chini et al., ``Systematic and Automatic Large-Scale Flood Monitoring System Using Sentinel-1 SAR Data,'' IGARSS 2020 - 2020 IEEE International Geoscience and Remote Sensing Symposium, pp. 3251-3254, 2020. doi: 10.1109/igarss39084.2020.9323428.
+
+\bibitem{Salamon2021New} P. Salamon et al., ``The New, Systematic Global Flood Monitoring Product of the Copernicus Emergency Management Service,'' 2021 IEEE International Geoscience and Remote Sensing Symposium IGARSS, pp. 1053-1056, 2021. doi: 10.1109/igarss47720.2021.9554214.
+
+\bibitem{BauerMarschallinger2021Normalised} B. Bauer-Marschallinger et al., ``The normalised Sentinel-1 Global Backscatter Model, mapping Earth’s land surface with C-band microwaves,'' Scientific Data, vol. 8, no. 1, Art. no. 277, 2021. doi: 10.1038/s41597-021-01059-7.
+
+\bibitem{FIRTH1993Bias} D. Firth, ``Bias reduction of maximum likelihood estimates,'' Biometrika, vol. 80, no. 1, pp. 27-38, 1993. doi: 10.1093/biomet/80.1.27.
+
+\bibitem{Pedregosa2011Scikitlearn} F. Pedregosa et al., ``Scikit-learn: Machine Learning in Python,'' Journal of Machine Learning Research, vol. 12, no. 85, pp. 2825-2830, 2011. [Online]. Available: https://jmlr.org/beta/papers/v12/pedregosa11a.html
+
+\bibitem{Jongman2012Global} B. Jongman, P. J. Ward, and J. C. J. H. Aerts, ``Global exposure to river and coastal flooding: Long term trends and changes,'' Global Environmental Change, vol. 22, no. 4, pp. 823-835, 2012. doi: 10.1016/j.gloenvcha.2012.07.004.
+
+\bibitem{Winsemius2013Framework} H. C. Winsemius, L. P. H. Van Beek, B. Jongman, P. J. Ward, and A. Bouwman, ``A framework for global river flood risk assessments,'' Hydrology and Earth System Sciences, vol. 17, no. 5, pp. 1871-1892, 2013. doi: 10.5194/hess-17-1871-2013.
+
+\bibitem{Hirabayashi2013Global} Y. Hirabayashi et al., ``Global flood risk under climate change,'' Nature Climate Change, vol. 3, no. 9, pp. 816-821, 2013. doi: 10.1038/nclimate1911.
+
+\bibitem{Dottori2018Increased} F. Dottori et al., ``Increased human and economic losses from river flooding with anthropogenic warming,'' Nature Climate Change, vol. 8, no. 9, pp. 781-786, 2018. doi: 10.1038/s41558-018-0257-z.
+
+\bibitem{Tate2021Flood} E. Tate, M. A. Rahman, C. T. Emrich, and C. C. Sampson, ``Flood exposure and social vulnerability in the United States,'' Natural Hazards, vol. 106, no. 1, pp. 435-457, 2021. doi: 10.1007/s11069-020-04470-2.
+
+\bibitem{Kulp2019New} S. A. Kulp and B. H. Strauss, ``New elevation data triple estimates of global vulnerability to sea-level rise and coastal flooding,'' Nature Communications, vol. 10, no. 1, Art. no. 4844, 2019. doi: 10.1038/s41467-019-12808-z.
+
+\bibitem{Villarini2010Flood} G. Villarini and J. A. Smith, ``Flood peak distributions for the eastern United States,'' Water Resources Research, vol. 46, no. 6, Art. no. 2009WR008395, 2010. doi: 10.1029/2009wr008395.
+
+\bibitem{Villarini2011Frequency} G. Villarini, J. A. Smith, M. L. Baeck, R. Vitolo, D. B. Stephenson, and W. F. Krajewski, ``On the frequency of heavy rainfall for the Midwest of the United States,'' Journal of Hydrology, vol. 400, no. 1-2, pp. 103-120, 2011. doi: 10.1016/j.jhydrol.2011.01.027.
+
+\bibitem{Hirsch2015Not} R. M. Hirsch and S. A. Archfield, ``Not higher but more often,'' Nature Climate Change, vol. 5, no. 3, pp. 198-199, 2015. doi: 10.1038/nclimate2551.
+
+\bibitem{Berghuijs2017Recent} W. R. Berghuijs, E. E. Aalbers, J. R. Larsen, R. Trancoso, and R. A. Woods, ``Recent changes in extreme floods across multiple continents,'' Environmental Research Letters, vol. 12, no. 11, Art. no. 114035, 2017. doi: 10.1088/1748-9326/aa8847.
+
+\bibitem{Torres2012Gmes} R. Torres et al., ``GMES Sentinel-1 mission,'' Remote Sensing of Environment, vol. 120, pp. 9-24, 2012. doi: 10.1016/j.rse.2011.05.028.
+
+\bibitem{Small2011Flattening} D. Small, ``Flattening Gamma: Radiometric Terrain Correction for SAR Imagery,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 49, no. 8, pp. 3081-3093, 2011. doi: 10.1109/tgrs.2011.2120616.
+
+\bibitem{Ulander1996Radiometric} L. M. H. Ulander, ``Radiometric slope correction of synthetic-aperture radar images,'' IEEE Transactions on Geoscience and Remote Sensing, vol. 34, no. 5, pp. 1115-1122, 1996. doi: 10.1109/36.536527.
+
+\bibitem{Shiroma2023Opera} G. H. X. Shiroma et al., ``The Opera Radiometric Terrain Corrected Sar Backscatter from Sentinel-1 (RTC-S1) Product,'' IGARSS 2023 - 2023 IEEE International Geoscience and Remote Sensing Symposium, pp. 880-883, 2023. doi: 10.1109/igarss52108.2023.10282385.
+
+\bibitem{Roberts2017Cross} D. R. Roberts et al., ``Cross‐validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure,'' Ecography, vol. 40, no. 8, pp. 913-929, 2017. doi: 10.1111/ecog.02881.
+
+\bibitem{Valavi2018BlockCV} R. Valavi, J. Elith, J. J. Lahoz‐Monfort, and G. Guillera‐Arroita, ``block CV : An r package for generating spatially or environmentally separated folds for k ‐fold cross‐validation of species distribution models,'' Methods in Ecology and Evolution, vol. 10, no. 2, pp. 225-232, 2018. doi: 10.1111/2041-210x.13107.
+
+\bibitem{Ploton2020Spatial} P. Ploton et al., ``Spatial validation reveals poor predictive performance of large-scale ecological mapping models,'' Nature Communications, vol. 11, no. 1, Art. no. 4540, 2020. doi: 10.1038/s41467-020-18321-y.
+
+\bibitem{Efron1992Bootstrap} B. Efron, ``Bootstrap Methods: Another Look at the Jackknife,'' Springer Series in Statistics, pp. 569-593, 1992. doi: 10.1007/978-1-4612-4380-9\_41.
+
+\bibitem{Alfieri2013Advances} L. Alfieri, P. Salamon, A. Bianchi, J. Neal, P. Bates, and L. Feyen, ``Advances in pan‐European flood hazard mapping,'' Hydrological Processes, vol. 28, no. 13, pp. 4067-4077, 2013. doi: 10.1002/hyp.9947.
+
+\bibitem{Ward2015Usefulness} P. J. Ward et al., ``Usefulness and limitations of global flood risk models,'' Nature Climate Change, vol. 5, no. 8, pp. 712-715, 2015. doi: 10.1038/nclimate2742.
+
+\bibitem{Sampson2015High} C. C. Sampson, A. M. Smith, P. D. Bates, J. C. Neal, L. Alfieri, and J. E. Freer, ``A high-resolution global flood hazard model,'' Water Resources Research, vol. 51, no. 9, pp. 7358-7381, 2015. doi: 10.1002/2015wr016954.
+
+\bibitem{Bates2021Combined} P. D. Bates et al., ``Combined Modeling of US Fluvial, Pluvial, and Coastal Flood Hazard Under Current and Future Climates,'' Water Resources Research, vol. 57, no. 2, Art. no. e2020WR028673, 2021. doi: 10.1029/2020wr028673.
+
+\bibitem{Renno2008Hand} C. D. Rennó et al., ``HAND, a new terrain descriptor using SRTM-DEM: Mapping terra-firme rainforest environments in Amazonia,'' Remote Sensing of Environment, vol. 112, no. 9, pp. 3469-3481, 2008. doi: 10.1016/j.rse.2008.03.018.
+
+\bibitem{Nobre2011Height} A. D. Nobre et al., ``Height Above the Nearest Drainage – a hydrologically relevant new terrain model,'' Journal of Hydrology, vol. 404, no. 1-2, pp. 13-29, 2011. doi: 10.1016/j.jhydrol.2011.03.051.
+
+\bibitem{DiBaldassarre2010Flood} G. Di Baldassarre, G. Schumann, P. D. Bates, J. E. Freer, and K. J. Beven, ``Flood-plain mapping: a critical discussion of deterministic and probabilistic approaches,'' Hydrological Sciences Journal, vol. 55, no. 3, pp. 364-376, 2010. doi: 10.1080/02626661003683389.
+
+\bibitem{Yamazaki2017High} D. Yamazaki et al., ``A high‐accuracy map of global terrain elevations,'' Geophysical Research Letters, vol. 44, no. 11, pp. 5844-5853, 2017. doi: 10.1002/2017gl072874.
+
+\bibitem{Schumann2018Need} G. J.-P. Schumann and P. D. Bates, ``The Need for a High-Accuracy, Open-Access Global DEM,'' Frontiers in Earth Science, vol. 6, Art. no. 225, 2018. doi: 10.3389/feart.2018.00225.
+
+\bibitem{Hawker2022M} L. Hawker et al., ``A 30 m global map of elevation with forests and buildings removed,'' Environmental Research Letters, vol. 17, no. 2, Art. no. 024016, 2022. doi: 10.1088/1748-9326/ac4d4f.
+
+\end{thebibliography}
+
+\end{document}
