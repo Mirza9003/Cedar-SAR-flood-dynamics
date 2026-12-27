@@ -1,7 +1,6 @@
 <p align="center"><img src="assets/banner.svg" alt="Probabilistic SAR Flood Dynamics Mapping" width="100%"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/IEEE-JSTARS-111111?style=for-the-badge&labelColor=FFCD00&color=111111" alt="IEEE JSTARS">
   <img src="https://img.shields.io/badge/Sentinel--1-VV%20%2B%20VH-111111?style=for-the-badge&labelColor=FFCD00&color=111111" alt="Sentinel-1 VV and VH">
   <img src="https://img.shields.io/badge/Cedar%20River-Basin-111111?style=for-the-badge&labelColor=FFCD00&color=111111" alt="Cedar River Basin">
 </p>
